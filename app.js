@@ -1,272 +1,365 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getDatabase, ref, onValue, set, push, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+(() => {
+  // Konfigurasi Firebase Realtime Database proyek GasParkir
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyBSSPFPcnfKNRzJ1kU4LVlr51rnyJl8BoA",
+    authDomain: "gasparkir.firebaseapp.com",
+    databaseURL: "https://gasparkir-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "gasparkir",
+    storageBucket: "gasparkir.firebasestorage.app",
+    messagingSenderId: "169848930136",
+    appId: "1:169848930136:web:69e454c1ed7a941f88af2d",
+    measurementId: "G-4TTRJ1EGW8"
+  };
 
-const firebaseConfig = {
-  apiKey: "AIzaSyBSSPFPCnfKNRzJ1ku4LV1r51rnyJl8BoA",
-  authDomain: "gasparkir.firebaseapp.com",
-  databaseURL: "https://gasparkir-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "gasparkir",
-  storageBucket: "gasparkir.firebasestorage.app",
-  messagingSenderId: "169848930136",
-  appId: "1:169848930136:web:69e454c1ed7a941f88af2d"
-};
+  const ADMIN_PASSCODE = "kerenbanget00";
+  const STORAGE_KEY = "gasparkir_realtime_state_v2";
+  const CHANNEL_NAME = "gasparkir_realtime_channel_v2";
 
-const app = initializeApp(firebaseConfig);
-const db = getDatabase(app);
+  const DEFAULT_STATE = {
+    role: null, // "guest" | "admin"
+    gateStatus: "NORMAL", // "NORMAL" | "TERBUKA"
+    hcDistanceCm: 45,
+    lastUpdated: formatTime(new Date()),
+    slots: [
+      { id: "SLOT 01", irName: "Sensor IR 1", occupied: false, rfidHolder: null },
+      { id: "SLOT 02", irName: "Sensor IR 2", occupied: false, rfidHolder: null },
+      { id: "SLOT 03", irName: "Sensor IR 3", occupied: false, rfidHolder: null }
+    ],
+    logs: [
+      {
+        time: formatTime(new Date()),
+        tag: "SISTEM",
+        text: "GasParkir IoT real-time aktif. Kondisi awal: 3 slot kosong."
+      }
+    ]
+  };
 
-const MAX_SLOTS = 3;
-let currentSlots = { slot_1: false, slot_2: false, slot_3: false };
-let isEmergencyOpen = false;
-let currentLocationName = "Area Parkir Gedung Utama";
+  let state = loadLocalState();
+  let dbRef = null;
+  let broadcastCh = null;
 
-// ==================== 1. REALTIME LISTENER FIREBASE ====================
-const parkingRef = ref(db, 'parking');
+  const roleGate = document.getElementById("roleGate");
+  const appShell = document.getElementById("appShell");
+  const btnEnterGuest = document.getElementById("btnEnterGuest");
+  const btnOpenAdminLogin = document.getElementById("btnOpenAdminLogin");
+  const adminLoginForm = document.getElementById("adminLoginForm");
+  const adminPasswordInput = document.getElementById("adminPasswordInput");
+  const adminLoginError = document.getElementById("adminLoginError");
 
-onValue(parkingRef, (snapshot) => {
-  const data = snapshot.val() || {};
+  const sidebar = document.getElementById("sidebar");
+  const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+  const btnOpenSidebar = document.getElementById("btnOpenSidebar");
+  const btnCloseSidebar = document.getElementById("btnCloseSidebar");
+  const btnSwitchRole = document.getElementById("btnSwitchRole");
 
-  currentSlots = data.slots || { slot_1: false, slot_2: false, slot_3: false };
-  isEmergencyOpen = Boolean(data.emergency_open);
-  currentLocationName = data.location_name || "Area Parkir Gedung Utama";
+  const currentSectionTitle = document.getElementById("currentSectionTitle");
+  const activeRolePill = document.getElementById("activeRolePill");
+  const liveClock = document.getElementById("liveClock");
+  const lastUpdateText = document.getElementById("lastUpdateText");
+  const syncSourceBadge = document.getElementById("syncSourceBadge");
+  const homeHintText = document.getElementById("homeHintText");
 
-  // Hitung kendaraan di dalam & posisi slotnya
-  const occupiedPositions = [];
-  if (currentSlots.slot_1) occupiedPositions.push("Slot 01");
-  if (currentSlots.slot_2) occupiedPositions.push("Slot 02");
-  if (currentSlots.slot_3) occupiedPositions.push("Slot 03");
+  const areaStatusBadge = document.getElementById("areaStatusBadge");
+  const statAvailable = document.getElementById("statAvailable");
+  const statAvailableSub = document.getElementById("statAvailableSub");
+  const statOccupied = document.getElementById("statOccupied");
+  const statOccupiedList = document.getElementById("statOccupiedList");
+  const statGateText = document.getElementById("statGateText");
+  const statGateSub = document.getElementById("statGateSub");
 
-  const occupiedCount = occupiedPositions.length;
-  const availableCount = Math.max(0, MAX_SLOTS - occupiedCount);
-  const positionsText = occupiedPositions.length > 0 ? occupiedPositions.join(", ") : "Tidak ada";
+  const slotsGrid = document.getElementById("slotsGrid");
+  const irSensorsList = document.getElementById("irSensorsList");
+  const rfidSelect = document.getElementById("rfidSelect");
+  const btnScanIn = document.getElementById("btnScanIn");
+  const btnScanOut = document.getElementById("btnScanOut");
+  const btnManualGate = document.getElementById("btnManualGate");
 
-  // Update nama lokasi
-  document.getElementById('nav-location-name').innerText = currentLocationName;
-  document.getElementById('demo-location-text').innerText = currentLocationName;
-  const locInput = document.getElementById('input-location-name');
-  if (locInput && document.activeElement !== locInput) {
-    locInput.value = currentLocationName;
+  const hcDistanceBadge = document.getElementById("hcDistanceBadge");
+  const hcDistanceLabel = document.getElementById("hcDistanceLabel");
+  const hcDistanceSlider = document.getElementById("hcDistanceSlider");
+  const hcDetectionText = document.getElementById("hcDetectionText");
+
+  const activityLogList = document.getElementById("activityLogList");
+  const logCountBadge = document.getElementById("logCountBadge");
+  const btnClearLogs = document.getElementById("btnClearLogs");
+  const btnResetParkir = document.getElementById("btnResetParkir");
+
+  const firebaseModePill = document.getElementById("firebaseModePill");
+  const firebaseStatusDesc = document.getElementById("firebaseStatusDesc");
+
+  function formatTime(date) {
+    return date.toTimeString().slice(0, 8);
   }
 
-  // Update angka & posisi kendaraan
-  document.getElementById('available-count').innerText = availableCount;
-  document.getElementById('occupied-count').innerText = occupiedCount;
-  document.getElementById('occupied-positions-summary').innerText = `Posisi terisi: ${positionsText}`;
-
-  const adminCountEl = document.getElementById('admin-vehicle-count');
-  const adminPosEl = document.getElementById('admin-vehicle-positions');
-  if (adminCountEl) adminCountEl.innerText = occupiedCount;
-  if (adminPosEl) adminPosEl.innerText = positionsText;
-
-  // Update status area lokasi & banner penuh
-  const areaBadge = document.getElementById('area-status-badge');
-  const banner = document.getElementById('full-warning-banner');
-  if (availableCount === 0) {
-    banner.classList.remove('hidden');
-    areaBadge.innerText = "PENUH (0 SLOT)";
-    areaBadge.className = "inline-block px-4 py-1.5 rounded-full text-sm font-bold bg-red-900/70 text-red-200 border border-red-500/50";
-  } else if (availableCount === 1) {
-    banner.classList.add('hidden');
-    areaBadge.innerText = "HAMPIR PENUH (1 SLOT)";
-    areaBadge.className = "inline-block px-4 py-1.5 rounded-full text-sm font-bold bg-amber-900/60 text-amber-300 border border-amber-500/40";
-  } else {
-    banner.classList.add('hidden');
-    areaBadge.innerText = `TERSEDIA (${availableCount} SLOT)`;
-    areaBadge.className = "inline-block px-4 py-1.5 rounded-full text-sm font-bold bg-emerald-900/60 text-emerald-300 border border-emerald-500/40";
+  function cloneDefault() {
+    return JSON.parse(JSON.stringify(DEFAULT_STATE));
   }
 
-  // Notifikasi khusus "SILAKAN KELUAR" saat ada tap ketika slot penuh
-  const tapFullAlert = document.getElementById('tap-full-alert');
-  if (tapFullAlert) {
-    if (availableCount === 0 && Boolean(data.full_tap_alert)) {
-      tapFullAlert.classList.remove('hidden');
+  function loadLocalState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return cloneDefault();
+      const parsed = JSON.parse(raw);
+      return {
+        ...cloneDefault(),
+        ...parsed,
+        slots: Array.isArray(parsed.slots) && parsed.slots.length === 3
+          ? parsed.slots
+          : cloneDefault().slots,
+        logs: Array.isArray(parsed.logs) ? parsed.logs : cloneDefault().logs
+      };
+    } catch {
+      return cloneDefault();
+    }
+  }
+
+  function applyIncomingSharedState(incoming) {
+    if (!incoming) return;
+    const currentRole = state.role;
+    state = {
+      ...state,
+      ...incoming,
+      role: currentRole,
+      slots: Array.isArray(incoming.slots) && incoming.slots.length === 3
+        ? incoming.slots
+        : state.slots,
+      logs: Array.isArray(incoming.logs) ? incoming.logs : state.logs
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    renderAll();
+  }
+
+  function saveAndSync(pushShared = true) {
+    state.lastUpdated = formatTime(new Date());
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    if (pushShared) {
+      const { role, ...sharedData } = state;
+      if (broadcastCh) {
+        broadcastCh.postMessage(sharedData);
+      }
+      if (dbRef) {
+        dbRef.set(sharedData).catch(() => {});
+      }
+    }
+    renderAll();
+  }
+
+  function pushLog(tag, text) {
+    state.logs.unshift({
+      time: formatTime(new Date()),
+      tag,
+      text
+    });
+    if (state.logs.length > 50) {
+      state.logs = state.logs.slice(0, 50);
+    }
+  }
+
+  function initRealtimeChannels() {
+    if ("BroadcastChannel" in window) {
+      broadcastCh = new BroadcastChannel(CHANNEL_NAME);
+      broadcastCh.onmessage = (event) => {
+        applyIncomingSharedState(event.data);
+      };
+    }
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          const { role, ...sharedData } = parsed;
+          applyIncomingSharedState(sharedData);
+        } catch {}
+      }
+    });
+
+    if (!FIREBASE_CONFIG.databaseURL || !window.firebase) {
+      syncSourceBadge.textContent = "Sync Lokal";
+      firebaseModePill.textContent = "Lokal Real-Time";
+      return;
+    }
+
+    try {
+      if (!firebase.apps.length) {
+        firebase.initializeApp(FIREBASE_CONFIG);
+      }
+      dbRef = firebase.database().ref("gasparkir/gedungUtama");
+      syncSourceBadge.textContent = "Firebase";
+      syncSourceBadge.className = "pill pill-green";
+      firebaseModePill.textContent = "Firebase Live";
+      firebaseModePill.className = "pill pill-green";
+      firebaseStatusDesc.textContent = "Terhubung langsung ke Firebase Realtime Database (gasparkir/gedungUtama).";
+
+      dbRef.on("value", (snap) => {
+        const remote = snap.val();
+        if (remote) {
+          applyIncomingSharedState(remote);
+        }
+      });
+    } catch {
+      syncSourceBadge.textContent = "Sync Lokal";
+      firebaseModePill.textContent = "Fallback Lokal";
+    }
+  }
+
+  function isAdmin() {
+    return state.role === "admin";
+  }
+
+  function enterApp(newRole) {
+    state.role = newRole;
+    roleGate.classList.add("hidden");
+    appShell.classList.remove("hidden");
+
+    const activeSec = document.querySelector(".page-section.active");
+    if (!isAdmin() && activeSec && ["sec-sensors", "sec-logs", "sec-settings"].includes(activeSec.id)) {
+      setSection("sec-home", "Ringkasan");
+    }
+
+    if (isAdmin()) {
+      pushLog("ADMIN", "Admin masuk ke mode monitoring & kontrol.");
+      saveAndSync(true);
     } else {
-      tapFullAlert.classList.add('hidden');
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
     }
   }
 
-  // Update status gerbang
-  const gateText = document.getElementById('gate-status-text');
-  if (isEmergencyOpen) {
-    gateText.innerText = "DARURAT TERBUKA";
-    gateText.className = "text-2xl font-extrabold text-red-400 mt-1.5";
-  } else if (availableCount === 0) {
-    gateText.innerText = "TERKUNCI (PENUH)";
-    gateText.className = "text-2xl font-extrabold text-amber-400 mt-1.5";
-  } else {
-    gateText.innerText = "NORMAL";
-    gateText.className = "text-2xl font-extrabold text-sky-400 mt-1.5";
-  }
-
-  // Update kartu 3 slot
-  updateSlotCard(1, currentSlots.slot_1);
-  updateSlotCard(2, currentSlots.slot_2);
-  updateSlotCard(3, currentSlots.slot_3);
-
-  updateEmergencyUI(isEmergencyOpen);
-  renderLogs(data.logs);
-});
-
-function updateSlotCard(slotNum, isOccupied) {
-  const card = document.getElementById(`card-slot-${slotNum}`);
-  const badge = document.getElementById(`badge-slot-${slotNum}`);
-  const status = document.getElementById(`status-slot-${slotNum}`);
-  const detail = document.getElementById(`detail-slot-${slotNum}`);
-
-  if (isOccupied) {
-    card.className = "border-2 border-red-500/60 bg-red-950/30 rounded-xl p-6 flex flex-col items-center justify-center transition-all";
-    badge.innerText = "TERISI";
-    badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-red-900/70 text-red-300 mb-2";
-    status.innerText = "TERISI";
-    status.className = "font-bold text-lg text-red-400";
-    detail.innerText = `Kendaraan di Slot 0${slotNum}`;
-  } else {
-    card.className = "border-2 border-emerald-500/50 bg-emerald-950/20 rounded-xl p-6 flex flex-col items-center justify-center transition-all";
-    badge.innerText = "TERSEDIA";
-    badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-900/70 text-emerald-300 mb-2";
-    status.innerText = "KOSONG";
-    status.className = "font-bold text-lg text-emerald-400";
-    detail.innerText = "Siap ditempati";
-  }
-}
-
-// ==================== 2. UPDATE LOKASI & KENDALI DARURAT ====================
-window.updateLocationName = function() {
-  const val = document.getElementById('input-location-name').value.trim();
-  if (!val) return;
-  set(ref(db, 'parking/location_name'), val);
-};
-
-window.toggleEmergency = function() {
-  const newState = !isEmergencyOpen;
-  set(ref(db, 'parking/emergency_open'), newState);
-
-  push(ref(db, 'parking/logs'), {
-    uid: "ADMIN-CONTROL",
-    status: newState ? "EMERGENCY GATE OPEN" : "EMERGENCY GATE CLOSED",
-    time: new Date().toLocaleString('id-ID')
-  });
-};
-
-function updateEmergencyUI(state) {
-  const statusText = document.getElementById('emergency-status-text');
-  const btn = document.getElementById('btn-emergency');
-
-  if (!statusText || !btn) return;
-  if (state) {
-    statusText.innerText = "DARURAT AKTIF (PALANG TERBUKA)";
-    statusText.className = "font-bold text-red-400";
-    btn.innerText = "TUTUP & KEMBALIKAN KE NORMAL";
-    btn.className = "px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-white shadow-lg transition whitespace-nowrap";
-  } else {
-    statusText.innerText = "NORMAL (TERTUTUP)";
-    statusText.className = "font-bold text-emerald-400";
-    btn.innerText = "BUKA PALANG DARURAT";
-    btn.className = "px-6 py-3 rounded-xl bg-red-600 hover:bg-red-500 font-bold text-white shadow-lg transition whitespace-nowrap";
-  }
-}
-
-// ==================== 3. RENDER TABEL LOG RFID ====================
-function renderLogs(logsData) {
-  const tbody = document.getElementById('log-table-body');
-  if (!tbody) return;
-
-  if (!logsData) {
-    tbody.innerHTML = `<tr><td colspan="3" class="px-6 py-4 text-center text-slate-500">Belum ada riwayat aktivitas.</td></tr>`;
-    return;
-  }
-
-  const entries = Object.values(logsData).reverse();
-  tbody.innerHTML = entries.map(item => {
-    let badgeColor = "bg-slate-700 text-slate-200";
-    if (item.status === "MASUK" || item.status === "IN") badgeColor = "bg-emerald-900/60 text-emerald-300 border border-emerald-500/40";
-    if (item.status === "KELUAR" || item.status === "OUT") badgeColor = "bg-amber-900/60 text-amber-300 border border-amber-500/40";
-    if (item.status && (item.status.includes("EMERGENCY") || item.status.includes("SILAKAN KELUAR"))) {
-      badgeColor = "bg-red-900/60 text-red-300 border border-red-500/40";
+  function setSection(sectionId, labelText) {
+    if (!isAdmin() && ["sec-sensors", "sec-logs", "sec-settings"].includes(sectionId)) {
+      sectionId = "sec-home";
+      labelText = "Ringkasan";
     }
-
-    return `
-      <tr class="hover:bg-slate-700/30">
-        <td class="px-6 py-3 text-slate-300">${item.time || '-'}</td>
-        <td class="px-6 py-3 font-mono text-sky-400">${item.uid || '-'}</td>
-        <td class="px-6 py-3"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${badgeColor}">${item.status}</span></td>
-      </tr>
-    `;
-  }).join('');
-}
-
-window.clearLogs = function() {
-  if (confirm("Hapus semua riwayat log parkir?")) {
-    remove(ref(db, 'parking/logs'));
+    document.querySelectorAll(".page-section").forEach((sec) => {
+      sec.classList.toggle("active", sec.id === sectionId);
+    });
+    document.querySelectorAll(".nav-item").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.section === sectionId);
+    });
+    if (labelText) {
+      currentSectionTitle.textContent = labelText;
+    }
+    closeSidebar();
   }
-};
 
-// ==================== 4. NAVIGASI DEMO & ADMIN ====================
-window.switchTab = function(tab) {
-  const viewDemo = document.getElementById('view-demo');
-  const viewAdmin = document.getElementById('view-admin');
-  const btnDemo = document.getElementById('btn-tab-demo');
-  const btnAdmin = document.getElementById('btn-tab-admin');
-
-  if (tab === 'demo') {
-    viewDemo.classList.remove('hidden');
-    viewAdmin.classList.add('hidden');
-    btnDemo.className = "px-4 py-2 rounded-lg bg-sky-600 text-white font-medium text-sm transition";
-    btnAdmin.className = "px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium text-sm transition";
-  } else {
-    viewDemo.classList.add('hidden');
-    viewAdmin.classList.remove('hidden');
-    btnAdmin.className = "px-4 py-2 rounded-lg bg-sky-600 text-white font-medium text-sm transition";
-    btnDemo.className = "px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium text-sm transition";
+  function openSidebar() {
+    sidebar.classList.add("open");
+    sidebarBackdrop.classList.remove("hidden");
   }
-};
 
-window.loginAdmin = function() {
-  const user = document.getElementById('admin-user').value;
-  const pass = document.getElementById('admin-pass').value;
-  const errorMsg = document.getElementById('login-error');
-
-  if (user === "admin" && pass === "admin123") {
-    document.getElementById('admin-login-box').classList.add('hidden');
-    document.getElementById('admin-dashboard').classList.remove('hidden');
-    errorMsg.classList.add('hidden');
-  } else {
-    errorMsg.classList.remove('hidden');
+  function closeSidebar() {
+    sidebar.classList.remove("open");
+    sidebarBackdrop.classList.add("hidden");
   }
-};
 
-window.logoutAdmin = function() {
-  document.getElementById('admin-login-box').classList.remove('hidden');
-  document.getElementById('admin-dashboard').classList.add('hidden');
-  document.getElementById('admin-user').value = "";
-  document.getElementById('admin-pass').value = "";
-};
+  function renderAll() {
+    const admin = isAdmin();
 
-// ==================== 5. SIMULATOR TESTING ====================
-window.simulateSlot = function(slotNum) {
-  const key = `slot_${slotNum}`;
-  const nextVal = !currentSlots[key];
-  set(ref(db, `parking/slots/${key}`), nextVal);
-};
+    activeRolePill.textContent = admin ? "ADMIN" : "TAMU";
+    activeRolePill.className = `pill ${admin ? "pill-admin" : "pill-demo"}`;
+    lastUpdateText.textContent = state.lastUpdated || formatTime(new Date());
 
-window.simulateRFID = function(direction) {
-  const dummyUID = "E4:9A:21:0B";
-  push(ref(db, 'parking/logs'), {
-    uid: dummyUID,
-    status: direction === 'IN' ? "MASUK" : "KELUAR",
-    time: new Date().toLocaleString('id-ID')
-  });
-};
+    homeHintText.textContent = admin
+      ? "Monitoring penuh status slot, gerbang, sensor, dan log aktivitas"
+      : "Pantau ketersediaan slot & status gerbang secara real-time";
 
-window.simulateFullTap = function() {
-  set(ref(db, 'parking/full_tap_alert'), true);
-  push(ref(db, 'parking/logs'), {
-    uid: "A7:3C:19:F2",
-    status: "SILAKAN KELUAR (PENUH)",
-    time: new Date().toLocaleString('id-ID')
-  });
-};
+    document.querySelectorAll(".admin-nav, .admin-only-btn").forEach((el) => {
+      el.classList.toggle("hidden", !admin);
+    });
 
-window.resetFullTapAlert = function() {
-  set(ref(db, 'parking/full_tap_alert'), false);
-};
-```[cite: 4, 5, 10]
+    const totalSlots = state.slots.length;
+    const occupiedSlots = state.slots.filter((s) => s.occupied);
+    const availableCount = totalSlots - occupiedSlots.length;
+
+    areaStatusBadge.textContent = availableCount > 0 ? "TERSEDIA" : "PENUH";
+    areaStatusBadge.className = `status-badge ${availableCount > 0 ? "status-available" : "status-full"}`;
+
+    statAvailable.textContent = String(availableCount);
+    statAvailableSub.textContent = `dari ${totalSlots} slot`;
+    statOccupied.textContent = String(occupiedSlots.length);
+    statOccupiedList.textContent = occupiedSlots.length
+      ? `Posisi terisi: ${occupiedSlots.map((s) => s.id).join(", ")}`
+      : "Posisi terisi: Tidak ada";
+
+    statGateText.textContent = state.gateStatus;
+    statGateSub.textContent =
+      state.gateStatus === "TERBUKA"
+        ? "Palang terbuka • Servo aktif"
+        : "RFID & Sensor Aktif";
+
+    const dist = Number(state.hcDistanceCm) || 45;
+    const isNear = dist <= 25;
+    hcDistanceSlider.value = String(dist);
+    hcDistanceBadge.textContent = `${dist} cm`;
+    hcDistanceLabel.textContent = `${dist} cm • ${isNear ? "Dekat palang" : "Tidak dekat"}`;
+    hcDetectionText.textContent = isNear ? "Kendaraan terdeteksi" : "Belum terdeteksi";
+    hcDetectionText.className = isNear ? "text-green" : "text-amber";
+
+    slotsGrid.innerHTML = state.slots
+      .map(
+        (slot) => `
+        <div class="slot-card ${slot.occupied ? "occupied" : "empty"}">
+          <div class="slot-top">
+            <span class="slot-code">POSISI: ${slot.id}</span>
+            <span class="pill ${slot.occupied ? "pill-neutral" : "pill-green"}">${slot.id}</span>
+          </div>
+          <div class="slot-status ${slot.occupied ? "text-amber" : "text-green"}">
+            ${slot.occupied ? "TERISI" : "KOSONG"}
+          </div>
+          <div class="muted">
+            ${
+              admin && slot.occupied && slot.rfidHolder
+                ? `Terisi (${slot.rfidHolder})`
+                : slot.occupied
+                  ? "Slot sedang digunakan"
+                  : "Siap ditempati"
+            }
+          </div>
+        </div>
+      `
+      )
+      .join("");
+
+    irSensorsList.innerHTML = state.slots
+      .map(
+        (slot, idx) => `
+        <div class="ir-item">
+          <div>
+            <strong>${slot.id}</strong>
+            <div class="muted">
+              ${slot.irName} • ${slot.occupied ? "Kendaraan terdeteksi" : "Tidak ada kendaraan"}
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-sm ${slot.occupied ? "btn-secondary" : "btn-primary"}"
+            data-toggle-slot="${idx}"
+          >
+            ${slot.occupied ? "Set Kosong" : "Set Terisi"}
+          </button>
+        </div>
+      `
+      )
+      .join("");
+
+    logCountBadge.textContent = String(state.logs.length);
+    activityLogList.innerHTML = state.logs
+      .map(
+        (item) => `
+        <li class="log-item">
+          <div class="log-meta">
+            <span>${item.time}</span>
+            <span class="pill pill-neutral">${item.tag}</span>
+          </div>
+          <div>${item.text}</div>
+        </li>
+      `
+      )
+      .join("");
+  }
+
+  btnEnterGuest.addEventListener("click", () => enterApp("guest"));
+
+  btnOpenAdminLogin.addEventListener("click", () => {
+    admin
