@@ -10,7 +10,7 @@
     measurementId: "G-4TTRJ1EGW8"
   };
 
-  const ADMIN_PASSCODE = "admin123";
+  const ADMIN_PASSCODE = "kerenbanget00";
   const STORAGE_KEY = "gasparkir_realtime_v4";
   const CHANNEL_NAME = "gasparkir_realtime_channel_v4";
 
