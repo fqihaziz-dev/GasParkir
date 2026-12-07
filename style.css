@@ -173,14 +173,14 @@ body {
 /* Buttons & Pills */
 .btn {
   display: inline-flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 12px 16px;
+  gap: 6px;
+  padding: 13px 16px;
   border-radius: 12px;
   border: 1px solid transparent;
-  font-size: 0.95rem;
+  font-size: 0.96rem;
   font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
@@ -188,14 +188,8 @@ body {
 }
 
 .btn-sm {
-  padding: 7px 12px;
-  font-size: 0.82rem;
-}
-
-.btn-sub {
-  font-size: 0.76rem;
-  font-weight: 400;
-  opacity: 0.9;
+  padding: 9px 14px;
+  font-size: 0.85rem;
 }
 
 .btn-primary {
@@ -483,12 +477,26 @@ body.theme-dark .nav-item.active {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 20px;
+  padding: 22px;
 }
 
-.welcome-card h1 {
-  font-size: 1.55rem;
-  margin-bottom: 8px;
+.welcome-title {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.2;
+  margin-bottom: 12px;
+}
+
+.welcome-desc {
+  color: var(--muted);
+  font-size: 0.96rem;
+  margin-bottom: 18px;
+}
+
+.welcome-menu-hint {
+  color: var(--text);
+  font-size: 0.94rem;
+  font-weight: 500;
 }
 
 .stats-grid-2 {
@@ -568,8 +576,39 @@ body.theme-dark .nav-item.active {
   font-size: 0.92rem;
 }
 
-.info-row:last-child {
+.info-row:last-of-type {
   border-bottom: none;
+}
+
+.distance-edit-box {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.distance-edit-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.distance-edit-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.distance-edit-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.95rem;
 }
 
 .slot-code {

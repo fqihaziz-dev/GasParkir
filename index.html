@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GasParkir — Real-Time Parking & Gate Monitoring</title>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body class="theme-dark">
   <!-- Gate Pemilihan Role -->
@@ -21,12 +21,10 @@
       <div class="role-actions">
         <button type="button" id="btnEnterGuest" class="btn btn-primary">
           Masuk sebagai Tamu
-          <span class="btn-sub">Pantau slot & status palang real-time</span>
         </button>
 
         <button type="button" id="btnOpenAdminLogin" class="btn btn-secondary">
           Masuk sebagai Admin
-          <span class="btn-sub">Pantau slot, palang, HC-SR04, IR, log & pengaturan</span>
         </button>
       </div>
 
@@ -137,16 +135,19 @@
       </header>
 
       <main class="content-area">
-        <!-- 1. HOME (WELCOME SAJA) -->
+        <!-- 1. HOME -->
         <section id="sec-home" class="page-section active">
           <div class="welcome-card">
             <div class="brand-badge">
               <span class="status-dot"></span>
               <span>GasParkir</span>
             </div>
-            <h1 id="welcomeHeading">Welcome ke web GasParkir</h1>
-            <p class="muted">
-              Area Parkir Gedung Utama • Kapasitas Maksimal 3 Slot. Tekan tombol menu (☰) di kiri atas untuk memilih fitur.
+            <h1 id="welcomeHeading" class="welcome-title">Welcome • Smart Parking</h1>
+            <p class="welcome-desc">
+              GasParkir adalah sistem pemantauan parkir dan palang gerbang Area Parkir Gedung Utama (maksimal 3 slot) yang terhubung secara real-time.
+            </p>
+            <p class="welcome-menu-hint">
+              Tekan tombol menu (☰) di kiri atas untuk memilih fitur.
             </p>
           </div>
         </section>
@@ -219,6 +220,24 @@
               <span>Deteksi kendaraan</span>
               <strong id="hcDetectionText" class="text-amber">Belum terdeteksi</strong>
             </div>
+
+            <form id="hcDistanceForm" class="distance-edit-box">
+              <label for="hcDistanceInput" class="distance-edit-label">Edit Jarak Terukur (cm)</label>
+              <div class="distance-edit-row">
+                <input
+                  type="number"
+                  id="hcDistanceInput"
+                  min="2"
+                  max="400"
+                  step="1"
+                  value="45"
+                  aria-label="Jarak terukur dalam sentimeter"
+                />
+                <button type="submit" id="btnSaveHcDistance" class="btn btn-primary btn-sm">
+                  Simpan Jarak
+                </button>
+              </div>
+            </form>
           </div>
         </section>
 
@@ -286,6 +305,6 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

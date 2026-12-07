@@ -11,9 +11,9 @@
   };
 
   const ADMIN_PASSCODE = "kerenbanget00";
-  const STORAGE_KEY = "gasparkir_realtime_v6";
+  const STORAGE_KEY = "gasparkir_realtime_v7";
   const THEME_KEY = "gasparkir_theme_mode";
-  const CHANNEL_NAME = "gasparkir_realtime_channel_v6";
+  const CHANNEL_NAME = "gasparkir_realtime_channel_v7";
 
   function nowTime() {
     return new Date().toTimeString().slice(0, 8);
@@ -277,7 +277,7 @@
     }
 
     if ($("welcomeHeading")) {
-      $("welcomeHeading").textContent = "Welcome ke web GasParkir";
+      $("welcomeHeading").textContent = "Welcome • Smart Parking";
     }
 
     if ($("lastUpdateText")) $("lastUpdateText").textContent = state.lastUpdated || nowTime();
@@ -319,6 +319,9 @@
     if ($("hcDetectionText")) {
       $("hcDetectionText").textContent = near ? "Kendaraan terdeteksi" : "Belum terdeteksi";
       $("hcDetectionText").className = near ? "text-green" : "text-amber";
+    }
+    if ($("hcDistanceInput") && document.activeElement !== $("hcDistanceInput")) {
+      $("hcDistanceInput").value = String(dist);
     }
 
     if ($("slotsGrid")) {
@@ -390,6 +393,19 @@
     }
   }
 
+  function handleSaveHcDistance(e) {
+    if (e) e.preventDefault();
+    if (!isAdmin()) return;
+    const input = $("hcDistanceInput");
+    if (!input) return;
+    const parsed = Number(input.value);
+    if (Number.isNaN(parsed)) return;
+    const clamped = Math.max(2, Math.min(400, Math.round(parsed)));
+    state.hcDistanceCm = clamped;
+    pushLog("HC-SR04", `Jarak terukur diperbarui menjadi ${clamped} cm.`);
+    syncAll(true);
+  }
+
   function bindAll() {
     if ($("btnToggleTheme")) {
       $("btnToggleTheme").addEventListener("click", () => {
@@ -416,6 +432,10 @@
     }
     if ($("btnSubmitAdmin")) {
       $("btnSubmitAdmin").addEventListener("click", handleAdminSubmit);
+    }
+
+    if ($("hcDistanceForm")) {
+      $("hcDistanceForm").addEventListener("submit", handleSaveHcDistance);
     }
 
     if ($("btnSwitchRole")) $("btnSwitchRole").addEventListener("click", openGate);
