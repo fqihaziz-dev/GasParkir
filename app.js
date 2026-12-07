@@ -11,9 +11,9 @@
   };
 
   const ADMIN_PASSCODE = "kerenbanget00";
-  const STORAGE_KEY = "gasparkir_realtime_v7";
+  const STORAGE_KEY = "gasparkir_realtime_v8";
   const THEME_KEY = "gasparkir_theme_mode";
-  const CHANNEL_NAME = "gasparkir_realtime_channel_v7";
+  const CHANNEL_NAME = "gasparkir_realtime_channel_v8";
 
   function nowTime() {
     return new Date().toTimeString().slice(0, 8);
@@ -277,7 +277,7 @@
     }
 
     if ($("welcomeHeading")) {
-      $("welcomeHeading").textContent = "Welcome • Smart Parking";
+      $("welcomeHeading").textContent = "WELCOME !!!";
     }
 
     if ($("lastUpdateText")) $("lastUpdateText").textContent = state.lastUpdated || nowTime();
