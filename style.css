@@ -486,11 +486,15 @@ body.theme-dark .nav-item.active {
   letter-spacing: 0.02em;
   line-height: 1.15;
   margin-bottom: 14px;
+  text-align: left;
 }
 
 .welcome-desc {
   color: var(--muted);
   font-size: 0.96rem;
+  line-height: 1.65;
+  text-align: justify;
+  text-justify: inter-word;
   margin-bottom: 20px;
 }
 
@@ -498,6 +502,8 @@ body.theme-dark .nav-item.active {
   color: var(--text);
   font-size: 0.95rem;
   font-weight: 600;
+  line-height: 1.5;
+  text-align: left;
 }
 
 .stats-grid-2 {

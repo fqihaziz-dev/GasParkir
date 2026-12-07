@@ -11,9 +11,9 @@
   };
 
   const ADMIN_PASSCODE = "admin123";
-  const STORAGE_KEY = "gasparkir_realtime_v8";
+  const STORAGE_KEY = "gasparkir_realtime_v10";
   const THEME_KEY = "gasparkir_theme_mode";
-  const CHANNEL_NAME = "gasparkir_realtime_channel_v8";
+  const CHANNEL_NAME = "gasparkir_realtime_channel_v10";
 
   function nowTime() {
     return new Date().toTimeString().slice(0, 8);
