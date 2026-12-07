@@ -11,17 +11,25 @@
   };
 
   const ADMIN_PASSCODE = "kerenbanget00";
-  const STORAGE_KEY = "gasparkir_realtime_v4";
-  const CHANNEL_NAME = "gasparkir_realtime_channel_v4";
+  const STORAGE_KEY = "gasparkir_realtime_v6";
+  const THEME_KEY = "gasparkir_theme_mode";
+  const CHANNEL_NAME = "gasparkir_realtime_channel_v6";
 
   function nowTime() {
     return new Date().toTimeString().slice(0, 8);
   }
 
+  function normalizeGateStatus(raw) {
+    if (!raw) return "TERTUTUP";
+    const s = String(raw).toUpperCase().trim();
+    if (s === "TERBUKA" || s === "OPEN" || s === "BUKA") return "TERBUKA";
+    return "TERTUTUP";
+  }
+
   function defaultState() {
     return {
       role: null,
-      gateStatus: "NORMAL",
+      gateStatus: "TERTUTUP",
       hcDistanceCm: 45,
       lastUpdated: nowTime(),
       slots: [
@@ -33,13 +41,14 @@
         {
           time: nowTime(),
           tag: "SISTEM",
-          text: "GasParkir IoT real-time siap. Kondisi awal: 3 slot kosong."
+          text: "GasParkir real-time siap. Palang TERTUTUP, 3 slot kosong."
         }
       ]
     };
   }
 
   let state = defaultState();
+  let currentTheme = "dark";
   let dbRef = null;
   let broadcastCh = null;
 
@@ -56,6 +65,29 @@
     }
   }
 
+  function applyTheme(theme) {
+    currentTheme = theme === "light" ? "light" : "dark";
+    document.body.classList.toggle("theme-light", currentTheme === "light");
+    document.body.classList.toggle("theme-dark", currentTheme === "dark");
+
+    if ($("btnToggleTheme")) {
+      $("btnToggleTheme").textContent = currentTheme === "light" ? "Mode Gelap" : "Mode Terang";
+    }
+
+    try {
+      localStorage.setItem(THEME_KEY, currentTheme);
+    } catch (_) {}
+  }
+
+  function loadSavedTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      applyTheme(saved === "light" ? "light" : "dark");
+    } catch (_) {
+      applyTheme("dark");
+    }
+  }
+
   function pushLog(tag, text) {
     state.logs.unshift({ time: nowTime(), tag, text });
     if (state.logs.length > 50) state.logs.length = 50;
@@ -67,33 +99,10 @@
     } catch (_) {}
   }
 
-  function loadLocal() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const p = JSON.parse(raw);
-      const base = defaultState();
-      state.gateStatus = p.gateStatus === "TERBUKA" ? "TERBUKA" : "NORMAL";
-      state.hcDistanceCm = typeof p.hcDistanceCm === "number" ? p.hcDistanceCm : 45;
-      state.lastUpdated = p.lastUpdated || nowTime();
-      if (Array.isArray(p.slots) && p.slots.length === 3) {
-        state.slots = p.slots.map((s, i) => ({
-          id: (s && s.id) || base.slots[i].id,
-          irName: (s && s.irName) || base.slots[i].irName,
-          occupied: Boolean(s && s.occupied),
-          rfidHolder: (s && s.rfidHolder) || null
-        }));
-      }
-      if (Array.isArray(p.logs) && p.logs.length) {
-        state.logs = p.logs.slice(0, 50);
-      }
-    } catch (_) {}
-  }
-
   function applyRemote(incoming) {
     if (!incoming || typeof incoming !== "object") return;
     const base = defaultState();
-    state.gateStatus = incoming.gateStatus === "TERBUKA" ? "TERBUKA" : "NORMAL";
+    state.gateStatus = normalizeGateStatus(incoming.gateStatus);
     state.hcDistanceCm =
       typeof incoming.hcDistanceCm === "number" ? incoming.hcDistanceCm : state.hcDistanceCm;
     state.lastUpdated = incoming.lastUpdated || nowTime();
@@ -195,6 +204,12 @@
     return state.role === "admin";
   }
 
+  function allowedSections() {
+    return isAdmin()
+      ? ["sec-home", "sec-admin-overview", "sec-hcsr04", "sec-ir", "sec-logs", "sec-settings"]
+      : ["sec-home", "sec-guest-overview", "sec-slots"];
+  }
+
   function closeSidebar() {
     if ($("sidebar")) $("sidebar").classList.remove("open");
     hideEl($("sidebarBackdrop"), true);
@@ -206,14 +221,9 @@
   }
 
   function goToSection(sectionId, label) {
-    const adminOnly = ["sec-sensors", "sec-logs", "sec-settings"];
-    let target = sectionId || "sec-home";
-    let title = label || "Home";
-
-    if (!isAdmin() && adminOnly.includes(target)) {
-      target = "sec-home";
-      title = "Home";
-    }
+    const allowed = allowedSections();
+    const target = allowed.includes(sectionId) ? sectionId : "sec-home";
+    const title = target === "sec-home" ? "Home" : label || "Home";
 
     document.querySelectorAll(".page-section").forEach((sec) => {
       const active = sec.id === target;
@@ -221,7 +231,7 @@
       sec.style.display = active ? "flex" : "none";
     });
 
-    document.querySelectorAll(".nav-item, .menu-chip").forEach((btn) => {
+    document.querySelectorAll(".nav-item").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.section === target);
     });
 
@@ -231,17 +241,19 @@
 
   function enterRole(role) {
     state.role = role;
+    hideEl($("guestNavList"), role !== "guest");
+    hideEl($("adminNavList"), role !== "admin");
     hideEl($("roleGate"), true);
     hideEl($("appShell"), false);
 
+    goToSection("sec-home", "Home");
+    renderAll();
+
     if (role === "admin") {
-      pushLog("ADMIN", "Admin masuk ke mode monitoring & kontrol.");
-      goToSection("sec-home", "Home");
+      pushLog("ADMIN", "Admin masuk ke mode monitoring.");
       syncAll(true);
     } else {
-      goToSection("sec-home", "Home");
       saveLocal();
-      renderAll();
     }
   }
 
@@ -256,52 +268,54 @@
 
   function renderAll() {
     const admin = isAdmin();
+    const gate = normalizeGateStatus(state.gateStatus);
+    const isGateOpen = gate === "TERBUKA";
 
     if ($("activeRolePill")) {
       $("activeRolePill").textContent = admin ? "ADMIN" : "TAMU";
       $("activeRolePill").className = `pill ${admin ? "pill-admin" : "pill-demo"}`;
     }
 
-    if ($("lastUpdateText")) $("lastUpdateText").textContent = state.lastUpdated || nowTime();
-    if ($("homeHintText")) {
-      $("homeHintText").textContent = admin
-        ? "Pilih fitur untuk monitoring slot, palang, RFID, HC-SR04, IR, log & pengaturan"
-        : "Pilih fitur untuk melihat Home atau Denah & Slot secara real-time";
+    if ($("welcomeHeading")) {
+      $("welcomeHeading").textContent = "Welcome ke web GasParkir";
     }
 
-    document.querySelectorAll(".admin-nav, .admin-only-btn").forEach((el) => {
-      hideEl(el, !admin);
-    });
+    if ($("lastUpdateText")) $("lastUpdateText").textContent = state.lastUpdated || nowTime();
 
     const total = state.slots.length;
     const occupied = state.slots.filter((s) => s.occupied);
-    const available = total - occupied.length;
+    const available = Math.max(0, total - occupied.length);
 
-    if ($("areaStatusBadge")) {
-      $("areaStatusBadge").textContent = available > 0 ? "TERSEDIA" : "PENUH";
-      $("areaStatusBadge").className = `status-badge ${available > 0 ? "status-available" : "status-full"}`;
+    if ($("guestAvailableCount")) $("guestAvailableCount").textContent = String(available);
+    if ($("guestAvailableSub")) $("guestAvailableSub").textContent = `dari maks. ${total} slot`;
+    if ($("guestGateStatus")) {
+      $("guestGateStatus").textContent = gate;
+      $("guestGateStatus").className = `stat-value ${isGateOpen ? "text-green" : "text-cyan"}`;
+    }
+    if ($("guestGateSub")) {
+      $("guestGateSub").textContent = isGateOpen
+        ? "Palang terbuka • Kendaraan melintas"
+        : "Palang tertutup • Menunggu tap kartu";
     }
 
-    if ($("statAvailable")) $("statAvailable").textContent = String(available);
-    if ($("statAvailableSub")) $("statAvailableSub").textContent = `dari ${total} slot`;
-    if ($("statOccupied")) $("statOccupied").textContent = String(occupied.length);
-    if ($("statOccupiedList")) {
-      $("statOccupiedList").textContent = occupied.length
-        ? `Posisi terisi: ${occupied.map((s) => s.id).join(", ")}`
-        : "Posisi terisi: Tidak ada";
+    if ($("adminAvailableCount")) $("adminAvailableCount").textContent = String(available);
+    if ($("adminAvailableSub")) $("adminAvailableSub").textContent = `dari maks. ${total} slot`;
+    if ($("adminGateStatus")) {
+      $("adminGateStatus").textContent = gate;
+      $("adminGateStatus").className = `stat-value ${isGateOpen ? "text-green" : "text-cyan"}`;
     }
-
-    if ($("statGateText")) $("statGateText").textContent = state.gateStatus;
-    if ($("statGateSub")) {
-      $("statGateSub").textContent =
-        state.gateStatus === "TERBUKA" ? "Palang terbuka • Servo aktif" : "RFID & Sensor Aktif";
+    if ($("adminGateSub")) {
+      $("adminGateSub").textContent = isGateOpen
+        ? "Palang terbuka • Servo aktif"
+        : "Palang tertutup";
     }
 
     const dist = Number(state.hcDistanceCm) || 45;
     const near = dist <= 25;
-    if ($("hcDistanceSlider")) $("hcDistanceSlider").value = String(dist);
     if ($("hcDistanceBadge")) $("hcDistanceBadge").textContent = `${dist} cm`;
-    if ($("hcDistanceLabel")) $("hcDistanceLabel").textContent = `${dist} cm • ${near ? "Dekat palang" : "Tidak dekat"}`;
+    if ($("hcDistanceLabel")) {
+      $("hcDistanceLabel").textContent = `${dist} cm • ${near ? "Dekat gerbang" : "Tidak dekat"}`;
+    }
     if ($("hcDetectionText")) {
       $("hcDetectionText").textContent = near ? "Kendaraan terdeteksi" : "Belum terdeteksi";
       $("hcDetectionText").className = near ? "text-green" : "text-amber";
@@ -313,39 +327,33 @@
           (slot) => `
           <div class="slot-card ${slot.occupied ? "occupied" : "empty"}">
             <div class="slot-top">
-              <span class="slot-code">POSISI: ${slot.id}</span>
+              <span class="slot-code">LOKASI: ${slot.id}</span>
               <span class="pill ${slot.occupied ? "pill-neutral" : "pill-green"}">${slot.id}</span>
             </div>
             <div class="slot-status ${slot.occupied ? "text-amber" : "text-green"}">
               ${slot.occupied ? "TERISI" : "KOSONG"}
             </div>
-            <div class="muted">
-              ${
-                admin && slot.occupied && slot.rfidHolder
-                  ? `Terisi (${slot.rfidHolder})`
-                  : slot.occupied
-                    ? "Slot sedang digunakan"
-                    : "Siap ditempati"
-              }
-            </div>
+            <div class="muted">${slot.occupied ? "Slot sedang terisi" : "Slot kosong"}</div>
           </div>
         `
         )
         .join("");
     }
 
-    if ($("irSensorsList")) {
-      $("irSensorsList").innerHTML = state.slots
+    if ($("irSensorsReadonlyList")) {
+      $("irSensorsReadonlyList").innerHTML = state.slots
         .map(
-          (slot, idx) => `
+          (slot) => `
           <div class="ir-item">
             <div>
-              <strong>${slot.id}</strong>
-              <div class="muted">${slot.irName} • ${slot.occupied ? "Kendaraan terdeteksi" : "Tidak ada kendaraan"}</div>
+              <strong>${slot.id} • ${slot.irName}</strong>
+              <div class="muted">
+                ${slot.occupied ? "Terdeteksi kendaraan (TERISI)" : "Tidak ada kendaraan (KOSONG)"}
+              </div>
             </div>
-            <button type="button" class="btn btn-sm ${slot.occupied ? "btn-secondary" : "btn-primary"}" data-toggle-slot="${idx}">
-              ${slot.occupied ? "Set Kosong" : "Set Terisi"}
-            </button>
+            <span class="pill ${slot.occupied ? "pill-neutral" : "pill-green"}">
+              ${slot.occupied ? "TERISI" : "KOSONG"}
+            </span>
           </div>
         `
         )
@@ -383,6 +391,12 @@
   }
 
   function bindAll() {
+    if ($("btnToggleTheme")) {
+      $("btnToggleTheme").addEventListener("click", () => {
+        applyTheme(currentTheme === "dark" ? "light" : "dark");
+      });
+    }
+
     if ($("btnEnterGuest")) {
       $("btnEnterGuest").addEventListener("click", () => enterRole("guest"));
     }
@@ -409,97 +423,13 @@
     if ($("btnCloseSidebar")) $("btnCloseSidebar").addEventListener("click", closeSidebar);
     if ($("sidebarBackdrop")) $("sidebarBackdrop").addEventListener("click", closeSidebar);
 
-    document.querySelectorAll(".nav-item, .menu-chip").forEach((btn) => {
+    document.querySelectorAll(".nav-item").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const label = btn.textContent.replace(/\d+$/, "").trim();
-        goToSection(btn.dataset.section, label);
+        const customTitle = btn.dataset.title;
+        const fallback = btn.textContent.replace(/\d+$/, "").trim();
+        goToSection(btn.dataset.section, customTitle || fallback);
       });
     });
-
-    document.querySelectorAll("[data-jump]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const target = btn.dataset.jump;
-        const chip = document.querySelector(`.menu-chip[data-section="${target}"]`);
-        goToSection(target, chip ? chip.textContent.trim() : "Home");
-      });
-    });
-
-    if ($("btnScanIn")) {
-      $("btnScanIn").addEventListener("click", () => {
-        if (!isAdmin()) return;
-        const card = $("rfidSelect") ? $("rfidSelect").value : "RFID-001 • Pengguna A";
-        const free = state.slots.find((s) => !s.occupied);
-        if (!free) {
-          pushLog("RFID", `Scan masuk ${card} ditolak: semua slot penuh.`);
-          syncAll(true);
-          return;
-        }
-        free.occupied = true;
-        free.rfidHolder = card;
-        state.gateStatus = "TERBUKA";
-        state.hcDistanceCm = 15;
-        pushLog("RFID", `${card} scan masuk → palang terbuka, menempati ${free.id}.`);
-        syncAll(true);
-      });
-    }
-
-    if ($("btnScanOut")) {
-      $("btnScanOut").addEventListener("click", () => {
-        if (!isAdmin()) return;
-        const card = $("rfidSelect") ? $("rfidSelect").value : "RFID-001 • Pengguna A";
-        const target =
-          state.slots.find((s) => s.occupied && s.rfidHolder === card) ||
-          state.slots.find((s) => s.occupied);
-        if (!target) {
-          pushLog("RFID", `Scan keluar ${card}: tidak ada kendaraan di slot.`);
-          syncAll(true);
-          return;
-        }
-        const idSlot = target.id;
-        target.occupied = false;
-        target.rfidHolder = null;
-        state.gateStatus = "TERBUKA";
-        pushLog("RFID", `${card} scan keluar → ${idSlot} kosong, palang terbuka.`);
-        syncAll(true);
-      });
-    }
-
-    if ($("btnManualGate")) {
-      $("btnManualGate").addEventListener("click", () => {
-        if (!isAdmin()) return;
-        state.gateStatus = state.gateStatus === "TERBUKA" ? "NORMAL" : "TERBUKA";
-        pushLog("PALANG", `Kendali manual: gerbang ${state.gateStatus}.`);
-        syncAll(true);
-      });
-    }
-
-    if ($("hcDistanceSlider")) {
-      $("hcDistanceSlider").addEventListener("input", (e) => {
-        if (!isAdmin()) return;
-        state.hcDistanceCm = Number(e.target.value);
-        renderAll();
-      });
-      $("hcDistanceSlider").addEventListener("change", (e) => {
-        if (!isAdmin()) return;
-        state.hcDistanceCm = Number(e.target.value);
-        pushLog("HC-SR04", `Jarak gerbang ${state.hcDistanceCm} cm.`);
-        syncAll(true);
-      });
-    }
-
-    if ($("irSensorsList")) {
-      $("irSensorsList").addEventListener("click", (e) => {
-        if (!isAdmin()) return;
-        const btn = e.target.closest("[data-toggle-slot]");
-        if (!btn) return;
-        const slot = state.slots[Number(btn.dataset.toggleSlot)];
-        if (!slot) return;
-        slot.occupied = !slot.occupied;
-        slot.rfidHolder = slot.occupied ? "Sensor IR" : null;
-        pushLog("IR", `${slot.irName} (${slot.id}) → ${slot.occupied ? "TERISI" : "KOSONG"}.`);
-        syncAll(true);
-      });
-    }
 
     if ($("btnClearLogs")) {
       $("btnClearLogs").addEventListener("click", () => {
@@ -517,7 +447,13 @@
         state = {
           ...fresh,
           role: keepRole,
-          logs: [{ time: nowTime(), tag: "SISTEM", text: "Data parkir direset ke kondisi awal." }]
+          logs: [
+            {
+              time: nowTime(),
+              tag: "SISTEM",
+              text: "Data parkir direset: 3 slot kosong, palang TERTUTUP."
+            }
+          ]
         };
         syncAll(true);
       });
@@ -525,7 +461,7 @@
   }
 
   function start() {
-    loadLocal();
+    loadSavedTheme();
     bindAll();
     initFirebaseAndRealtime();
 
