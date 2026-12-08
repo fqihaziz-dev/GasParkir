@@ -1,7 +1,23 @@
 (() => {
   const DEFAULT_FIREBASE_URL =
     "https://gasparkir-default-rtdb.asia-southeast1.firebasedatabase.app/gasparkir/gedungUtama.json";
-  const STORAGE_KEY = "gasparkir_v10_state";
+  const STORAGE_KEY = "gasparkir_v12_state";
+  const ADMIN_PASSCODE = "admin123";
+
+  const GUEST_MENU = [
+    { id: "home", label: "Home" },
+    { id: "gate-slots", label: "Slot & Palang" },
+    { id: "slot-map", label: "Lokasi Slot" }
+  ];
+
+  const ADMIN_MENU = [
+    { id: "home", label: "Home" },
+    { id: "gate-slots", label: "Slot & Palang" },
+    { id: "admin-hc", label: "Sensor Gerbang HC-SR04" },
+    { id: "admin-ir", label: "Status Sensor IR per Slot" },
+    { id: "admin-logs", label: "Log Aktivitas & Event Sistem", showLogCount: true },
+    { id: "admin-settings", label: "Pengaturan & Sinkronisasi" }
+  ];
 
   function nowTime() {
     return new Date().toTimeString().slice(0, 8);
@@ -64,15 +80,16 @@
   }
 
   const defaultState = {
+    authenticated: false,
     role: "guest", // "guest" | "admin"
     theme: "dark", // "dark" | "light"
     activePage: "home",
+    sidebarOpen: false,
     firebaseUrl: DEFAULT_FIREBASE_URL,
     autoSync: true,
     syncIntervalMs: 2000,
     gateStatus: "TERTUTUP", // "TERTUTUP" | "TERBUKA"
     hcDistanceCm: 45,
-    lastRfidUid: "A3-9F-21-08",
     lastUpdated: nowTime(),
     slots: [
       { id: "SLOT 01", irName: "Sensor IR 1", occupied: false, rfidHolder: null },
@@ -85,7 +102,7 @@
         dateKey: todayKey(0),
         timestamp: Date.now(),
         tag: "SISTEM",
-        text: "GasParkir v10 siap digunakan. Mode default: Tamu."
+        text: "Sistem GasParkir aktif dan siap memantau perangkat."
       }
     ]
   };
@@ -98,6 +115,7 @@
       return {
         ...structuredClone(defaultState),
         ...parsed,
+        sidebarOpen: false,
         slots:
           Array.isArray(parsed.slots) && parsed.slots.length === 3
             ? parsed.slots
@@ -139,6 +157,11 @@
     if (state.logs.length > 50) state.logs.length = 50;
   }
 
+  function getAllowedPagesForRole() {
+    const list = state.role === "admin" ? ADMIN_MENU : GUEST_MENU;
+    return list.map((m) => m.id);
+  }
+
   function applyTheme() {
     document.body.classList.toggle("theme-light", state.theme === "light");
     if ($("themeLabel")) {
@@ -146,48 +169,60 @@
     }
   }
 
-  function applyRoleUI() {
-    const isAdmin = state.role === "admin";
-    document.querySelectorAll(".admin-only").forEach((el) => {
-      el.classList.toggle("hidden", !isAdmin);
-    });
+  function renderSidebarMenu() {
+    const container = $("sidebarMenuContainer");
+    if (!container) return;
+    const menuItems = state.role === "admin" ? ADMIN_MENU : GUEST_MENU;
 
+    container.innerHTML = menuItems
+      .map((item) => {
+        const activeClass = state.activePage === item.id ? "active" : "";
+        const countBadge = item.showLogCount
+          ? `<span class="nav-count">${state.logs.length}</span>`
+          : "";
+        return `
+          <button type="button" class="nav-item ${activeClass}" data-page="${item.id}">
+            <span>${item.label}</span>
+            ${countBadge}
+          </button>
+        `;
+      })
+      .join("");
+  }
+
+  function applyRoleAndAuthUI() {
+    const loggedIn = Boolean(state.authenticated);
+    $("loginGateOverlay")?.classList.toggle("hidden", loggedIn);
+    $("appShell")?.classList.toggle("hidden", !loggedIn);
+
+    const isAdmin = state.role === "admin";
     if ($("roleBadge")) {
       $("roleBadge").textContent = isAdmin ? "ADMIN" : "TAMU";
     }
     if ($("modePill")) {
       $("modePill").textContent = isAdmin ? "Mode: Admin" : "Mode: Tamu";
     }
-    if ($("roleSelect")) {
-      $("roleSelect").value = state.role;
-    }
 
-    if (!isAdmin && state.activePage.startsWith("admin-")) {
+    $("adminGateControls")?.classList.toggle("hidden", !isAdmin);
+
+    const allowed = getAllowedPagesForRole();
+    if (!allowed.includes(state.activePage)) {
       state.activePage = "home";
     }
+
+    renderSidebarMenu();
+  }
+
+  function applySidebarState() {
+    const open = Boolean(state.sidebarOpen);
+    $("sidebar")?.classList.toggle("open", open);
+    $("sidebarBackdrop")?.classList.toggle("show", open);
   }
 
   function applyActivePage() {
-    const pages = document.querySelectorAll(".page-section");
-    pages.forEach((sec) => {
+    document.querySelectorAll(".page-section").forEach((sec) => {
       sec.classList.toggle("active", sec.id === `page-${state.activePage}`);
     });
-
-    document.querySelectorAll(".nav-item").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.page === state.activePage);
-    });
-
-    closeSidebarMobile();
-  }
-
-  function openSidebarMobile() {
-    $("sidebar")?.classList.add("open");
-    $("sidebarBackdrop")?.classList.add("show");
-  }
-
-  function closeSidebarMobile() {
-    $("sidebar")?.classList.remove("open");
-    $("sidebarBackdrop")?.classList.remove("show");
   }
 
   function updateConnectionBadge() {
@@ -206,8 +241,9 @@
 
   function renderAll() {
     applyTheme();
-    applyRoleUI();
+    applyRoleAndAuthUI();
     applyActivePage();
+    applySidebarState();
     updateConnectionBadge();
 
     const freeCount = state.slots.filter((s) => !s.occupied).length;
@@ -231,8 +267,6 @@
 
     if ($("hcDistanceText")) $("hcDistanceText").textContent = `${state.hcDistanceCm} cm`;
     if ($("hcRangeInput")) $("hcRangeInput").value = String(state.hcDistanceCm);
-    if ($("lastRfidText")) $("lastRfidText").textContent = state.lastRfidUid || "-";
-    if ($("rfidInput")) $("rfidInput").value = state.lastRfidUid || "";
 
     if ($("firebaseUrlInput")) $("firebaseUrlInput").value = state.firebaseUrl || "";
     if ($("autoSyncToggle")) $("autoSyncToggle").checked = Boolean(state.autoSync);
@@ -250,7 +284,7 @@
             </div>
             <div class="slot-sub">${slot.irName}</div>
             <div class="slot-meta">
-              ${slot.occupied ? `Terdeteksi IR${slot.rfidHolder ? ` • ${slot.rfidHolder}` : ""}` : "Siap ditempati"}
+              ${slot.occupied ? "Terdeteksi kendaraan di slot" : "Slot parkir kosong"}
             </div>
           </div>
         `
@@ -258,18 +292,19 @@
         .join("");
     }
 
+    // Status Sensor IR bersifat read-only (mengikuti pembacaan real-time sensor)
     if ($("adminIrList")) {
       $("adminIrList").innerHTML = state.slots
         .map(
-          (slot, idx) => `
+          (slot) => `
           <div class="ir-control-row">
             <div>
               <div class="ir-title">${slot.id} — ${slot.irName}</div>
-              <div class="ir-sub">Status saat ini: <strong>${slot.occupied ? "TERISI (LOW)" : "KOSONG (HIGH)"}</strong></div>
+              <div class="ir-sub">Pembacaan sensor real-time dari alat</div>
             </div>
-            <button type="button" class="btn btn-sm ${slot.occupied ? "btn-warning" : "btn-primary"}" data-toggle-slot="${idx}">
-              ${slot.occupied ? "Set Kosong" : "Set Terisi"}
-            </button>
+            <span class="slot-state ${slot.occupied ? "state-occ" : "state-free"}">
+              ${slot.occupied ? "TERISI" : "KOSONG"}
+            </span>
           </div>
         `
         )
@@ -302,7 +337,6 @@
     return {
       gateStatus: state.gateStatus,
       hcDistanceCm: Number(state.hcDistanceCm) || 0,
-      lastRfidUid: state.lastRfidUid || "-",
       lastUpdated: state.lastUpdated,
       slots: state.slots.map((s) => ({
         id: s.id,
@@ -322,9 +356,6 @@
     }
     if (typeof incoming.hcDistanceCm === "number") {
       state.hcDistanceCm = incoming.hcDistanceCm;
-    }
-    if (typeof incoming.lastRfidUid === "string" && incoming.lastRfidUid.trim()) {
-      state.lastRfidUid = incoming.lastRfidUid.trim();
     }
     if (typeof incoming.lastUpdated === "string" && incoming.lastUpdated.trim()) {
       state.lastUpdated = incoming.lastUpdated.trim();
@@ -421,98 +452,141 @@
     }
   }
 
+  function enterSession(role) {
+    state.role = role;
+    state.authenticated = true;
+    state.activePage = "home";
+    state.sidebarOpen = false;
+    if ($("adminPasswordInput")) $("adminPasswordInput").value = "";
+    $("loginErrorText")?.classList.add("hidden");
+    pushLog("AKSES", `Masuk ke sistem sebagai ${role === "admin" ? "Admin" : "Tamu"}.`);
+    renderAll();
+    if (state.autoSync) pushToFirebase(true);
+  }
+
   function bindEvents() {
-    $("openSidebarBtn")?.addEventListener("click", openSidebarMobile);
-    $("closeSidebarBtn")?.addEventListener("click", closeSidebarMobile);
-    $("sidebarBackdrop")?.addEventListener("click", closeSidebarMobile);
-
-    document.querySelectorAll(".nav-item").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const target = btn.dataset.page;
-        if (!target) return;
-        if (target.startsWith("admin-") && state.role !== "admin") {
-          state.role = "admin";
-          pushLog("AKSES", "Admin masuk ke mode monitoring.");
-        }
-        state.activePage = target;
-        renderAll();
-      });
+    // Login Tamu / Admin
+    $("selectGuestLoginBtn")?.addEventListener("click", () => {
+      enterSession("guest");
     });
 
-    $("roleSelect")?.addEventListener("change", (e) => {
-      state.role = e.target.value === "admin" ? "admin" : "guest";
-      pushLog("AKSES", `Mode akses diubah ke ${state.role === "admin" ? "Admin" : "Tamu"}.`);
+    $("selectAdminLoginBtn")?.addEventListener("click", () => {
+      $("adminLoginForm")?.classList.remove("hidden");
+      $("loginErrorText")?.classList.add("hidden");
+      $("adminPasswordInput")?.focus();
+    });
+
+    $("togglePasswordBtn")?.addEventListener("click", () => {
+      const input = $("adminPasswordInput");
+      const btn = $("togglePasswordBtn");
+      if (!input || !btn) return;
+      const isHidden = input.type === "password";
+      input.type = isHidden ? "text" : "password";
+      btn.textContent = isHidden ? "Sembunyi" : "Tampil";
+    });
+
+    $("adminLoginForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inputVal = $("adminPasswordInput")?.value || "";
+      if (inputVal === ADMIN_PASSCODE) {
+        enterSession("admin");
+      } else if ($("loginErrorText")) {
+        $("loginErrorText").textContent = "Password admin salah. Silakan coba lagi.";
+        $("loginErrorText").classList.remove("hidden");
+      }
+    });
+
+    // Buka / Tutup Sidebar
+    $("openSidebarBtn")?.addEventListener("click", () => {
+      state.sidebarOpen = true;
+      applySidebarState();
+    });
+
+    $("closeSidebarBtn")?.addEventListener("click", () => {
+      state.sidebarOpen = false;
+      applySidebarState();
+    });
+
+    $("sidebarBackdrop")?.addEventListener("click", () => {
+      state.sidebarOpen = false;
+      applySidebarState();
+    });
+
+    // Navigasi Menu Sidebar
+    $("sidebarMenuContainer")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-page]");
+      if (!btn) return;
+      const pageId = btn.dataset.page;
+      if (!getAllowedPagesForRole().includes(pageId)) return;
+      state.activePage = pageId;
+      state.sidebarOpen = false;
       renderAll();
     });
 
-    $("switchToGuestBtn")?.addEventListener("click", () => {
-      state.role = "guest";
+    // Ganti Role kembali ke layar awal login
+    $("changeRoleBtn")?.addEventListener("click", () => {
+      state.authenticated = false;
+      state.sidebarOpen = false;
       state.activePage = "home";
-      pushLog("AKSES", "Beralih ke mode Tamu.");
+      $("adminLoginForm")?.classList.add("hidden");
+      if ($("adminPasswordInput")) {
+        $("adminPasswordInput").value = "";
+        $("adminPasswordInput").type = "password";
+      }
+      if ($("togglePasswordBtn")) {
+        $("togglePasswordBtn").textContent = "Tampil";
+      }
       renderAll();
     });
 
-    $("switchToAdminBtn")?.addEventListener("click", () => {
-      state.role = "admin";
-      state.activePage = "admin-overview";
-      pushLog("AKSES", "Admin masuk ke mode monitoring.");
-      renderAll();
-    });
-
+    // Tema Gelap / Terang
     $("themeToggleBtn")?.addEventListener("click", () => {
       state.theme = state.theme === "dark" ? "light" : "dark";
       renderAll();
     });
 
+    // Kontrol Palang (Admin)
     $("openGateBtn")?.addEventListener("click", () => {
+      if (state.role !== "admin") return;
       state.gateStatus = "TERBUKA";
-      markUpdatedAndSync("PALANG", "Palang parkir dibuka manual oleh Admin.");
+      markUpdatedAndSync("PALANG", "Palang parkir dibuka oleh Admin.");
     });
 
     $("closeGateBtn")?.addEventListener("click", () => {
+      if (state.role !== "admin") return;
       state.gateStatus = "TERTUTUP";
-      markUpdatedAndSync("PALANG", "Palang parkir ditutup manual oleh Admin.");
+      markUpdatedAndSync("PALANG", "Palang parkir ditutup oleh Admin.");
     });
 
+    // Simulasi Sensor Gerbang HC-SR04 (Admin)
     $("hcRangeInput")?.addEventListener("input", (e) => {
+      if (state.role !== "admin") return;
       state.hcDistanceCm = Number(e.target.value) || 0;
       if ($("hcDistanceText")) $("hcDistanceText").textContent = `${state.hcDistanceCm} cm`;
     });
 
     $("hcRangeInput")?.addEventListener("change", (e) => {
+      if (state.role !== "admin") return;
       state.hcDistanceCm = Number(e.target.value) || 0;
       markUpdatedAndSync("HC-SR04", `Jarak sensor gerbang diperbarui ke ${state.hcDistanceCm} cm.`);
     });
 
-    $("simulateRfidBtn")?.addEventListener("click", () => {
-      const uid = ($("rfidInput")?.value || "").trim() || "A3-9F-21-08";
-      state.lastRfidUid = uid;
-      state.gateStatus = "TERBUKA";
-      markUpdatedAndSync("RFID", `Kartu UID ${uid} terverifikasi, palang dibuka.`);
-    });
-
-    $("adminIrList")?.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-toggle-slot]");
-      if (!btn) return;
-      const idx = Number(btn.dataset.toggleSlot);
-      if (!state.slots[idx]) return;
-      state.slots[idx].occupied = !state.slots[idx].occupied;
-      const statusLabel = state.slots[idx].occupied ? "TERISI" : "KOSONG";
-      markUpdatedAndSync("IR", `${state.slots[idx].id} (${state.slots[idx].irName}) diubah menjadi ${statusLabel}.`);
-    });
-
+    // Pengaturan & Sinkronisasi (Admin)
     $("saveFirebaseBtn")?.addEventListener("click", () => {
+      if (state.role !== "admin") return;
       const val = ($("firebaseUrlInput")?.value || "").trim();
       state.firebaseUrl = val || DEFAULT_FIREBASE_URL;
       markUpdatedAndSync("FIREBASE", "URL Firebase Realtime Database disimpan.");
     });
 
     $("testSyncBtn")?.addEventListener("click", async () => {
+      if (state.role !== "admin") return;
       await pushToFirebase(false);
       await pullFromFirebase(false);
     });
 
     $("autoSyncToggle")?.addEventListener("change", (e) => {
+      if (state.role !== "admin") return;
       state.autoSync = Boolean(e.target.checked);
       restartSyncLoop();
       pushLog("SINKRONISASI", `Auto-sync ${state.autoSync ? "diaktifkan" : "dinonaktifkan"}.`);
@@ -520,6 +594,7 @@
     });
 
     $("clearLogBtn")?.addEventListener("click", () => {
+      if (state.role !== "admin") return;
       state.logs = [];
       pushLog("LOG", "Riwayat log aktivitas dibersihkan.");
       renderAll();
