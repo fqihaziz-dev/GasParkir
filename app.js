@@ -2,7 +2,7 @@
   const DEFAULT_FIREBASE_URL =
     "https://gasparkir-default-rtdb.asia-southeast1.firebasedatabase.app/gasparkir/gedungUtama.json";
   const STORAGE_KEY = "gasparkir_v12_state";
-  const ADMIN_PASSCODE = "admin123";
+  const ADMIN_PASSCODE = "mantapjiwa00";
 
   const GUEST_MENU = [
     { id: "home", label: "Home" },
