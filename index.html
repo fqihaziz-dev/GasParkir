@@ -3,296 +3,240 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GasParkir — Real-Time Parking & Gate Monitoring</title>
-  <link rel="stylesheet" href="style.css?v=10" />
+  <title>GasParkir — Real-Time Parking &amp; Gate Monitoring</title>
+  <link rel="stylesheet" href="style.css?v=11" />
 </head>
-<body class="theme-dark">
-  <!-- Gate Pemilihan Role -->
-  <div id="roleGate" class="role-gate" role="dialog" aria-modal="true">
-    <div class="role-card">
-      <div class="brand-badge">
-        <span>GasParkir</span>
-      </div>
-      <h1>Pilih Mode Akses</h1>
+<body>
+  <div class="app-shell">
+    <!-- Backdrop untuk Mobile Sidebar -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
 
-      <div class="role-actions">
-        <button type="button" id="btnEnterGuest" class="btn btn-primary">
-          Masuk sebagai Tamu
-        </button>
-
-        <button type="button" id="btnOpenAdminLogin" class="btn btn-secondary">
-          Masuk sebagai Admin
-        </button>
-      </div>
-
-      <form id="adminLoginForm" class="admin-login-box hidden">
-        <label for="adminPasswordInput">Password Admin</label>
-        <div class="password-row">
-          <input
-            type="password"
-            id="adminPasswordInput"
-            placeholder="Masukkan password admin..."
-            autocomplete="current-password"
-          />
-          <button type="submit" id="btnSubmitAdmin" class="btn btn-accent">Masuk</button>
-        </div>
-        <p id="adminLoginError" class="error-text hidden">
-          Password salah. Silakan coba lagi.
-        </p>
-      </form>
-    </div>
-  </div>
-
-  <!-- App Shell -->
-  <div id="appShell" class="app-shell hidden">
-    <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
-
-    <!-- Sidebar Navigasi Kiri -->
+    <!-- Sidebar Navigasi -->
     <aside id="sidebar" class="sidebar">
-      <div>
-        <div class="sidebar-header">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-logo">GP</div>
           <div>
-            <div class="brand-title">GasParkir</div>
-            <div class="brand-sub">Area Parkir Gedung Utama</div>
-          </div>
-          <button type="button" id="btnCloseSidebar" class="icon-btn" aria-label="Tutup menu">✕</button>
-        </div>
-
-        <div class="active-area-box">
-          <div class="micro-label">STATUS REAL-TIME</div>
-          <div class="area-name">Gedung Utama • 3 Slot</div>
-          <div class="area-meta">
-            <span id="realtimeBadge" class="pill pill-green">LIVE</span>
-            <span id="syncSourceBadge" class="pill pill-neutral">Menghubungkan...</span>
+            <div class="brand-name">GasParkir</div>
+            <div class="brand-sub">Smart Parking IoT</div>
           </div>
         </div>
-
-        <!-- Menu Tamu -->
-        <nav id="guestNavList" class="nav-list hidden" aria-label="Menu Tamu">
-          <button type="button" class="nav-item active" data-section="sec-home" data-title="Home">
-            Home
-          </button>
-          <button type="button" class="nav-item" data-section="sec-guest-overview" data-title="Slot & Palang">
-            Slot & Palang
-          </button>
-          <button type="button" class="nav-item" data-section="sec-slots" data-title="Lokasi Slot">
-            Lokasi Slot
-          </button>
-        </nav>
-
-        <!-- Menu Admin -->
-        <nav id="adminNavList" class="nav-list hidden" aria-label="Menu Admin">
-          <button type="button" class="nav-item active" data-section="sec-home" data-title="Home">
-            Home
-          </button>
-          <button type="button" class="nav-item" data-section="sec-admin-overview" data-title="Slot & Palang">
-            Slot & Palang
-          </button>
-          <button type="button" class="nav-item" data-section="sec-hcsr04" data-title="Sensor Gerbang HC-SR04">
-            Sensor Gerbang HC-SR04
-          </button>
-          <button type="button" class="nav-item" data-section="sec-ir" data-title="Status Sensor IR per Slot">
-            Status Sensor IR per Slot
-          </button>
-          <button type="button" class="nav-item" data-section="sec-logs" data-title="Log Aktivitas & Event Sistem">
-            <span>Log Aktivitas & Event Sistem</span>
-            <span id="logCountBadge" class="badge-count">0</span>
-          </button>
-          <button type="button" class="nav-item" data-section="sec-settings" data-title="Pengaturan & Sinkronisasi">
-            Pengaturan & Sinkronisasi
-          </button>
-        </nav>
+        <button id="closeSidebarBtn" type="button" class="icon-btn mobile-only" aria-label="Tutup menu">x</button>
       </div>
+
+      <div class="role-box">
+        <label for="roleSelect" class="role-label">Mode Akses</label>
+        <select id="roleSelect" class="role-select">
+          <option value="guest">Tamu (Monitoring)</option>
+          <option value="admin">Admin (Kontrol &amp; Log)</option>
+        </select>
+        <div class="role-actions">
+          <button id="switchToGuestBtn" type="button" class="btn btn-sm btn-ghost">Mode Tamu</button>
+          <button id="switchToAdminBtn" type="button" class="btn btn-sm btn-ghost">Mode Admin</button>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Menu Utama">
+        <div class="nav-section-title">Umum</div>
+        <button type="button" class="nav-item active" data-page="home">
+          <span class="nav-icon">[H]</span>
+          <span>Home</span>
+        </button>
+        <button type="button" class="nav-item" data-page="gate-slots">
+          <span class="nav-icon">[P]</span>
+          <span>Slot &amp; Palang</span>
+        </button>
+        <button type="button" class="nav-item" data-page="slot-map">
+          <span class="nav-icon">[S]</span>
+          <span>Lokasi Slot</span>
+        </button>
+
+        <div class="nav-section-title admin-only">Panel Admin</div>
+        <button type="button" class="nav-item admin-only" data-page="admin-overview">
+          <span class="nav-icon">[A]</span>
+          <span>Ringkasan Sistem</span>
+        </button>
+        <button type="button" class="nav-item admin-only" data-page="admin-ir">
+          <span class="nav-icon">[IR]</span>
+          <span>Status Sensor IR per Slot</span>
+        </button>
+        <button type="button" class="nav-item admin-only" data-page="admin-logs">
+          <span class="nav-icon">[L]</span>
+          <span>Log Aktivitas</span>
+        </button>
+        <button type="button" class="nav-item admin-only" data-page="admin-settings">
+          <span class="nav-icon">[CFG]</span>
+          <span>Pengaturan &amp; Sinkronisasi</span>
+        </button>
+      </nav>
 
       <div class="sidebar-footer">
-        <button type="button" id="btnSwitchRole" class="btn btn-outline full-width">
-          Ganti Role (Tamu / Admin)
-        </button>
+        <div class="conn-status">
+          <span id="connDot" class="dot dot-warn"></span>
+          <span id="connText">Mode Lokal / Simulasi</span>
+        </div>
+        <div id="lastUpdateText" class="last-update">Update: --:--:--</div>
       </div>
     </aside>
 
     <!-- Konten Utama -->
-    <div class="main-column">
+    <div class="main-wrapper">
       <header class="topbar">
         <div class="topbar-left">
-          <button type="button" id="btnOpenSidebar" class="icon-btn" aria-label="Buka menu">☰</button>
-          <div>
-            <div id="currentSectionTitle" class="topbar-title">Home</div>
-            <div class="topbar-sub">Update: <span id="lastUpdateText">--:--:--</span></div>
-          </div>
+          <button id="openSidebarBtn" type="button" class="icon-btn mobile-only" aria-label="Buka menu">=</button>
+          <span id="roleBadge" class="pill pill-accent">TAMU</span>
+          <span id="modePill" class="pill pill-neutral">Mode: Tamu</span>
         </div>
 
         <div class="topbar-right">
-          <button type="button" id="btnToggleTheme" class="theme-btn" aria-label="Ganti mode terang atau gelap">
-            Mode Terang
+          <button id="themeToggleBtn" type="button" class="btn btn-sm btn-ghost">
+            <span id="themeLabel">Tema: Gelap</span>
           </button>
-          <span id="activeRolePill" class="pill pill-demo">TAMU</span>
-          <span id="liveClock" class="clock-text">--:--:--</span>
         </div>
       </header>
 
       <main class="content-area">
-        <!-- 1. HOME -->
-        <section id="sec-home" class="page-section active">
-          <div class="welcome-card">
-            <div class="brand-badge">
-              <span class="status-dot"></span>
-              <span>GasParkir</span>
+        <!-- Halaman Home -->
+        <section id="page-home" class="page-section active">
+          <div class="page-header">
+            <h1>Dashboard GasParkir</h1>
+            <p class="page-desc">Pemantauan ketersediaan slot parkir dan status palang gerbang secara real-time melalui Firebase Realtime Database.</p>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <div class="kpi-label">Slot Parkir Tersedia</div>
+              <div id="freeSlotCount" class="kpi-value kpi-free">3</div>
+              <div class="kpi-hint">Dari total 3 slot terpantau IR</div>
             </div>
-            <h1 id="welcomeHeading" class="welcome-title">WELCOME !!!</h1>
-            <p class="welcome-desc">
-              GasParkir adalah platform sistem parkir pintar (smart parking) berbasis web yang dirancang untuk mempermudah pengendara dalam menemukan lahan parkir secara cepat serta efisien. Nama "GasParkir" merepresentasikan kecepatan akses dan kepastian ketersediaan ruang, sehingga pengguna dapat langsung menuju lokasi parkir tanpa perlu membuang waktu mencari tempat kosong.
-            </p>
-            <p class="welcome-menu-hint">
-              Tekan tombol menu (☰) di kiri atas untuk memilih fitur.
-            </p>
+            <div class="card kpi-card">
+              <div class="kpi-label">Slot Terisi</div>
+              <div id="occupiedSlotCount" class="kpi-value kpi-occ">0</div>
+              <div class="kpi-hint">Terdeteksi kendaraan aktif</div>
+            </div>
+            <div class="card kpi-card">
+              <div class="kpi-label">Status Palang</div>
+              <div class="kpi-badge-wrap">
+                <span id="gateStatusText" class="status-badge badge-closed">TERTUTUP</span>
+              </div>
+              <div class="kpi-hint">Sinkronisasi gerbang masuk/keluar</div>
+            </div>
           </div>
         </section>
 
-        <!-- 2. TAMU: SLOT TERSEDIA & STATUS PALANG -->
-        <section id="sec-guest-overview" class="page-section">
-          <div class="stats-grid-2">
-            <article class="stat-card">
-              <div class="stat-label">Slot Parkir Tersedia</div>
-              <div id="guestAvailableCount" class="stat-value text-green">3</div>
-              <div id="guestAvailableSub" class="stat-hint">dari maks. 3 slot</div>
-            </article>
+        <!-- Halaman Slot & Palang -->
+        <section id="page-gate-slots" class="page-section">
+          <div class="page-header">
+            <h2>Status Palang Gerbang</h2>
+            <p class="page-desc">Visualisasi posisi palang parkir terkini.</p>
+          </div>
 
-            <article class="stat-card">
-              <div class="stat-label">Status Palang</div>
-              <div id="guestGateStatus" class="stat-value text-cyan">TERTUTUP</div>
-              <div id="guestGateSub" class="stat-hint">Menunggu tap kartu / kendaraan</div>
-            </article>
+          <div class="card gate-card">
+            <div class="gate-visual">
+              <div class="gate-post"></div>
+              <div id="gateArm" class="gate-arm"></div>
+            </div>
+            <div id="gateVisualText" class="gate-visual-label">PALANG TERTUTUP</div>
           </div>
         </section>
 
-        <!-- 3. TAMU: LOKASI SLOT (01, 02, 03) -->
-        <section id="sec-slots" class="page-section">
+        <!-- Halaman Lokasi Slot -->
+        <section id="page-slot-map" class="page-section">
+          <div class="page-header">
+            <h2>Lokasi &amp; Ketersediaan Slot</h2>
+            <p class="page-desc">Kondisi terkini setiap slot parkir berdasarkan pembacaan sensor inframerah (IR).</p>
+          </div>
+
+          <div id="guestSlotGrid" class="slot-grid"></div>
+        </section>
+
+        <!-- Admin: Ringkasan Sistem -->
+        <section id="page-admin-overview" class="page-section admin-only">
+          <div class="page-header">
+            <h2>Ringkasan &amp; Kontrol Sistem (Admin)</h2>
+            <p class="page-desc">Kontrol manual palang, simulasi jarak gerbang, dan pengujian kartu RFID.</p>
+          </div>
+
+          <div class="admin-grid">
+            <div class="card">
+              <h3>Kontrol Palang Gerbang</h3>
+              <p class="card-sub">Buka atau tutup palang secara manual dan kirim ke Firebase.</p>
+              <div class="btn-row">
+                <button id="openGateBtn" type="button" class="btn btn-primary">Buka Palang</button>
+                <button id="closeGateBtn" type="button" class="btn btn-secondary">Tutup Palang</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Simulasi Jarak Gerbang</h3>
+              <p class="card-sub">Jarak terukur saat ini: <strong id="hcDistanceText">45 cm</strong></p>
+              <input id="hcRangeInput" type="range" min="5" max="200" value="45" class="range-input" />
+              <div class="range-scale">
+                <span>5 cm</span>
+                <span>100 cm</span>
+                <span>200 cm</span>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Simulasi Verifikasi RFID</h3>
+              <p class="card-sub">UID terakhir: <strong id="lastRfidText">A3-9F-21-08</strong></p>
+              <div class="input-row">
+                <input id="rfidInput" type="text" class="text-input" placeholder="Contoh: A3-9F-21-08" />
+                <button id="simulateRfidBtn" type="button" class="btn btn-primary">Simulasi Tap</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Admin: Status Sensor IR per Slot -->
+        <section id="page-admin-ir" class="page-section admin-only">
+          <div class="page-header">
+            <h2>Status &amp; Simulasi Sensor IR per Slot</h2>
+            <p class="page-desc">Ubah status tiap slot (KOSONG / TERISI) untuk menguji sinkronisasi dashboard dan Firebase.</p>
+          </div>
+
           <div class="card">
-            <div class="card-header">
-              <div>
-                <h3>Lokasi Slot Parkir</h3>
-                <p class="muted">Status masing-masing slot secara real-time</p>
-              </div>
-              <span class="pill pill-green">SLOT 01 – 03</span>
+            <div id="adminIrList" class="ir-list"></div>
+          </div>
+        </section>
+
+        <!-- Admin: Log Aktivitas -->
+        <section id="page-admin-logs" class="page-section admin-only">
+          <div class="page-header flex-between">
+            <div>
+              <h2>Log Aktivitas &amp; Event Sistem</h2>
+              <p class="page-desc">Riwayat kejadian RFID, palang, sensor, dan status dengan penanda hari otomatis.</p>
             </div>
-            <div id="slotsGrid" class="slots-grid"></div>
+            <button id="clearLogBtn" type="button" class="btn btn-sm btn-warning">Bersihkan Log</button>
           </div>
-        </section>
 
-        <!-- 4. ADMIN: SLOT TERSEDIA & STATUS PALANG -->
-        <section id="sec-admin-overview" class="page-section">
-          <div class="stats-grid-2">
-            <article class="stat-card">
-              <div class="stat-label">Slot Parkir Tersedia</div>
-              <div id="adminAvailableCount" class="stat-value text-green">3</div>
-              <div id="adminAvailableSub" class="stat-hint">dari maks. 3 slot</div>
-            </article>
-
-            <article class="stat-card">
-              <div class="stat-label">Status Palang</div>
-              <div id="adminGateStatus" class="stat-value text-cyan">TERTUTUP</div>
-              <div id="adminGateSub" class="stat-hint">Menunggu tap kartu / kendaraan</div>
-            </article>
-          </div>
-        </section>
-
-        <!-- 5. ADMIN: SENSOR GERBANG HC-SR04 -->
-        <section id="sec-hcsr04" class="page-section">
           <div class="card">
-            <div class="card-header">
-              <div>
-                <h3>Sensor Gerbang HC-SR04</h3>
-                <p class="muted">Pantauan jarak & deteksi kendaraan secara real-time</p>
-              </div>
-              <span id="hcDistanceBadge" class="pill pill-cyan">45 cm</span>
-            </div>
-
-            <div class="info-row">
-              <span>Jarak terukur</span>
-              <strong id="hcDistanceLabel">45 cm • Tidak dekat</strong>
-            </div>
-
-            <div class="info-row">
-              <span>Deteksi kendaraan</span>
-              <strong id="hcDetectionText" class="text-amber">Belum terdeteksi</strong>
-            </div>
-
-            <form id="hcDistanceForm" class="distance-edit-box">
-              <label for="hcDistanceInput" class="distance-edit-label">Edit Jarak Terukur (cm)</label>
-              <div class="distance-edit-row">
-                <input
-                  type="number"
-                  id="hcDistanceInput"
-                  min="2"
-                  max="400"
-                  step="1"
-                  value="45"
-                  aria-label="Jarak terukur dalam sentimeter"
-                />
-                <button type="submit" id="btnSaveHcDistance" class="btn btn-primary btn-sm">
-                  Simpan Jarak
-                </button>
-              </div>
-            </form>
-          </div>
-        </section>
-
-        <!-- 6. ADMIN: STATUS SENSOR IR PER SLOT (READ-ONLY REAL-TIME) -->
-        <section id="sec-ir" class="page-section">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3>Status Sensor IR per Slot</h3>
-                <p class="muted">Pantauan real-time dari sensor IR fisik tiap slot (tanpa ubah manual)</p>
-              </div>
-              <span class="pill pill-neutral">REAL-TIME</span>
-            </div>
-            <div id="irSensorsReadonlyList" class="ir-list"></div>
-          </div>
-        </section>
-
-        <!-- 7. ADMIN: LOG AKTIVITAS & EVENT SISTEM -->
-        <section id="sec-logs" class="page-section">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3>Log Aktivitas & Event Sistem</h3>
-                <p class="muted">Riwayat kejadian RFID, palang, sensor, dan status</p>
-              </div>
-              <button type="button" id="btnClearLogs" class="btn btn-outline btn-sm">Bersihkan Log</button>
-            </div>
             <ul id="activityLogList" class="log-list"></ul>
           </div>
         </section>
 
-        <!-- 8. ADMIN: PENGATURAN & SINKRONISASI -->
-        <section id="sec-settings" class="page-section">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3>Pengaturan & Sinkronisasi</h3>
-                <p class="muted">Kelola data parkir & koneksi Firebase Realtime Database</p>
-              </div>
-              <span class="pill pill-neutral">ADMIN</span>
+        <!-- Admin: Pengaturan & Sinkronisasi -->
+        <section id="page-admin-settings" class="page-section admin-only">
+          <div class="page-header">
+            <h2>Pengaturan &amp; Sinkronisasi Firebase</h2>
+            <p class="page-desc">Atur endpoint Firebase Realtime Database dan interval sinkronisasi otomatis.</p>
+          </div>
+
+          <div class="card settings-card">
+            <div class="form-group">
+              <label for="firebaseUrlInput" class="form-label">URL Endpoint Firebase (.json)</label>
+              <input id="firebaseUrlInput" type="url" class="text-input" placeholder="https://.../gasparkir/gedungUtama.json" />
             </div>
 
-            <div class="settings-stack">
-              <div class="setting-item">
-                <div>
-                  <strong>Reset Kondisi Parkir</strong>
-                  <p class="muted">Kembalikan Slot 01–03 ke KOSONG, palang TERTUTUP, jarak 45 cm</p>
-                </div>
-                <button type="button" id="btnResetParkir" class="btn btn-secondary">Reset Data</button>
-              </div>
+            <div class="form-group switch-row">
+              <label for="autoSyncToggle" class="form-label">Auto-Sync Berkala</label>
+              <input id="autoSyncToggle" type="checkbox" checked />
+            </div>
 
-              <div class="setting-item">
-                <div>
-                  <strong>Status Realtime Database</strong>
-                  <p id="firebaseStatusDesc" class="muted">Menghubungkan ke Firebase Realtime Database...</p>
-                </div>
-                <span id="firebaseModePill" class="pill pill-neutral">Menghubungkan</span>
-              </div>
+            <div class="btn-row">
+              <button id="saveFirebaseBtn" type="button" class="btn btn-primary">Simpan Pengaturan</button>
+              <button id="testSyncBtn" type="button" class="btn btn-secondary">Uji Push &amp; Pull</button>
             </div>
           </div>
         </section>
@@ -300,8 +244,6 @@
     </div>
   </div>
 
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="app.js?v=10"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
