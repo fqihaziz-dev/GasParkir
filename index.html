@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GasParkir — Real-Time Parking &amp; Gate Monitoring</title>
-  <link rel="stylesheet" href="style.css?v=12" />
+  <link rel="stylesheet" href="style.css?v=13" />
 </head>
 <body>
   <!-- Layar Login Akses Awal (Tamu / Admin) -->
@@ -117,7 +117,7 @@
                 Nama &ldquo;GasParkir&rdquo; merepresentasikan kecepatan akses dan kepastian ketersediaan ruang, sehingga pengguna dapat langsung menuju lokasi parkir tanpa perlu membuang waktu mencari tempat kosong.
               </p>
               <p>
-                Tekan tombol menu(logo menu) di kiri atas untuk melihat fitur
+                Tekan tombol menu(&#8801;) di kiri atas untuk melihat fitur
               </p>
             </div>
           </div>
@@ -190,7 +190,7 @@
           <div class="card settings-card">
             <div class="kpi-label">Jarak Terukur Gerbang</div>
             <div id="hcDistanceText" class="kpi-value">45 cm</div>
-            <p class="card-sub mt-8">Sesuaikan slider di bawah hanya untuk simulasi pengujian:</p>
+            <p class="card-sub mt-8">Sesuaikan slider di bawah untuk simulasi jarak:</p>
             <input id="hcRangeInput" type="range" min="5" max="200" value="45" class="range-input" />
             <div class="range-scale">
               <span>5 cm</span>
@@ -200,12 +200,12 @@
           </div>
         </section>
 
-        <!-- Admin: Status Sensor IR per Slot (Read-Only dari Alat) -->
+        <!-- Admin: Status Sensor IR per Slot -->
         <section id="page-admin-ir" class="page-section">
           <div class="page-header">
             <h2>Status Sensor IR per Slot</h2>
             <p class="page-desc">
-              Status terisi atau kosong dibaca secara real-time dari sensor IR pada perangkat keras. Panel ini bersifat pemantauan saja.
+              Pantau status sensor IR real-time atau ubah status tiap slot (KOSONG / TERISI) untuk pengujian.
             </p>
           </div>
 
@@ -236,7 +236,7 @@
           <div class="page-header">
             <h2>Pengaturan &amp; Sinkronisasi</h2>
             <p class="page-desc">
-              Kelola endpoint Firebase Realtime Database, sinkronisasi otomatis, dan password akses Admin.
+              Kelola endpoint Firebase Realtime Database dan sinkronisasi otomatis.
             </p>
           </div>
 
@@ -261,6 +261,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

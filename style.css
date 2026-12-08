@@ -694,7 +694,7 @@ body {
   margin-top: 4px;
 }
 
-/* Admin IR List (Read-Only) */
+/* Admin IR List */
 .ir-list {
   display: flex;
   flex-direction: column;

@@ -1,7 +1,7 @@
 (() => {
   const DEFAULT_FIREBASE_URL =
     "https://gasparkir-default-rtdb.asia-southeast1.firebasedatabase.app/gasparkir/gedungUtama.json";
-  const STORAGE_KEY = "gasparkir_v12_state";
+  const STORAGE_KEY = "gasparkir_v13_state";
   const ADMIN_PASSCODE = "mantapjiwa00";
 
   const GUEST_MENU = [
@@ -292,19 +292,18 @@
         .join("");
     }
 
-    // Status Sensor IR bersifat read-only (mengikuti pembacaan real-time sensor)
     if ($("adminIrList")) {
       $("adminIrList").innerHTML = state.slots
         .map(
-          (slot) => `
+          (slot, idx) => `
           <div class="ir-control-row">
             <div>
               <div class="ir-title">${slot.id} — ${slot.irName}</div>
-              <div class="ir-sub">Pembacaan sensor real-time dari alat</div>
+              <div class="ir-sub">Status saat ini: <strong>${slot.occupied ? "TERISI" : "KOSONG"}</strong></div>
             </div>
-            <span class="slot-state ${slot.occupied ? "state-occ" : "state-free"}">
-              ${slot.occupied ? "TERISI" : "KOSONG"}
-            </span>
+            <button type="button" class="btn btn-sm ${slot.occupied ? "btn-warning" : "btn-primary"}" data-toggle-slot="${idx}">
+              ${slot.occupied ? "Set Kosong" : "Set Terisi"}
+            </button>
           </div>
         `
         )
@@ -545,17 +544,17 @@
       renderAll();
     });
 
-    // Kontrol Palang (Admin)
+    // Kontrol Palang Manual (Admin)
     $("openGateBtn")?.addEventListener("click", () => {
       if (state.role !== "admin") return;
       state.gateStatus = "TERBUKA";
-      markUpdatedAndSync("PALANG", "Palang parkir dibuka oleh Admin.");
+      markUpdatedAndSync("PALANG", "Palang parkir dibuka manual oleh Admin.");
     });
 
     $("closeGateBtn")?.addEventListener("click", () => {
       if (state.role !== "admin") return;
       state.gateStatus = "TERTUTUP";
-      markUpdatedAndSync("PALANG", "Palang parkir ditutup oleh Admin.");
+      markUpdatedAndSync("PALANG", "Palang parkir ditutup manual oleh Admin.");
     });
 
     // Simulasi Sensor Gerbang HC-SR04 (Admin)
@@ -569,6 +568,18 @@
       if (state.role !== "admin") return;
       state.hcDistanceCm = Number(e.target.value) || 0;
       markUpdatedAndSync("HC-SR04", `Jarak sensor gerbang diperbarui ke ${state.hcDistanceCm} cm.`);
+    });
+
+    // Toggle Status Sensor IR per Slot (Admin)
+    $("adminIrList")?.addEventListener("click", (e) => {
+      if (state.role !== "admin") return;
+      const btn = e.target.closest("[data-toggle-slot]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.toggleSlot);
+      if (!state.slots[idx]) return;
+      state.slots[idx].occupied = !state.slots[idx].occupied;
+      const statusLabel = state.slots[idx].occupied ? "TERISI" : "KOSONG";
+      markUpdatedAndSync("IR", `${state.slots[idx].id} (${state.slots[idx].irName}) diubah menjadi ${statusLabel}.`);
     });
 
     // Pengaturan & Sinkronisasi (Admin)
